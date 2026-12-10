@@ -72,14 +72,14 @@ class FakeD1 {
 
 const b64url = (value: Uint8Array | string) => btoa(typeof value === "string" ? value : String.fromCharCode(...value)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 
-async function googleIdToken(nonce: string, clientId: string) {
+async function googleIdToken(nonce: string, clientId: string, kid = "test-key") {
   const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
-  const header = b64url(JSON.stringify({ alg: "RS256", kid: "test-key" }));
+  const header = b64url(JSON.stringify({ alg: "RS256", kid }));
   const payload = b64url(JSON.stringify({ iss: "https://accounts.google.com", aud: clientId, exp: Math.floor(Date.now() / 1000) + 300, iat: Math.floor(Date.now() / 1000), nonce, sub: "google-subject", email: "alice@example.com", email_verified: true }));
   const signed = `${header}.${payload}`;
   const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, new TextEncoder().encode(signed)));
   const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
-  return { token: `${signed}.${b64url(signature)}`, jwk: { ...jwk, kid: "test-key", alg: "RS256", use: "sig" } };
+  return { token: `${signed}.${b64url(signature)}`, jwk: { ...jwk, kid, alg: "RS256", use: "sig" } };
 }
 
 const controlEnv = (database: FakeD1) => ({
@@ -168,6 +168,67 @@ describe("Google OAuth callback session cookies", () => {
     expect(authMe.status).toBe(200);
     expect(await authMe.json()).toMatchObject({ id: user.id, email: user.email, role: "USER", status: "ACTIVE" });
     expect(authMeLog).toHaveBeenCalledWith("auth_me", { auth_me_cookie_present: true, auth_me_session_found: true, auth_me_user_found: true, auth_me_result: 200 });
+  });
+});
+
+describe("Google OAuth transaction handling", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const clientId = "test-google-client";
+  const oauthEnv = (database: FakeD1) => ({
+    DB: database, ASSETS: { fetch: vi.fn() }, PUBLIC_ORIGIN: "https://staging.zkd.id.vn", SESSION_TTL_SECONDS: "2592000",
+    PRESENCE_TTL_SECONDS: "90", GRANT_SIGNING_PRIVATE_KEY_B64: "unused", GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: "test-secret",
+  });
+  async function start(env: unknown) {
+    const response = await worker.fetch(new Request("https://staging.zkd.id.vn/api/v1/auth/google/start"), env as never);
+    const location = new URL(response.headers.get("location")!);
+    const setCookie = response.headers.get("set-cookie")!;
+    return { state: location.searchParams.get("state")!, nonce: location.searchParams.get("nonce")!, cookie: setCookie.split(";")[0] };
+  }
+  const callback = (env: unknown, query: string, cookies: string[]) =>
+    worker.fetch(new Request(`https://staging.zkd.id.vn/api/v1/auth/google/callback?${query}`, { headers: { cookie: cookies.join("; ") } }), env as never);
+
+  it("lets an earlier attempt finish after a second click started another one", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const database = new FakeD1();
+    database.users.set("user-1", { id: "user-1", email: "alice@example.com", role: "USER", status: "ACTIVE" });
+    const env = oauthEnv(database);
+    const first = await start(env), second = await start(env);
+    expect(first.cookie.split("=")[0]).not.toBe(second.cookie.split("=")[0]);
+    const { token, jwk } = await googleIdToken(first.nonce, clientId, "second-click-key");
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url === "https://oauth2.googleapis.com/token") return new Response(JSON.stringify({ id_token: token }));
+      if (url === "https://www.googleapis.com/oauth2/v3/certs") return new Response(JSON.stringify({ keys: [jwk] }));
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+    const response = await callback(env, `code=code&state=${first.state}`, [first.cookie, second.cookie]);
+    expect(response.headers.get("location")).toBe("/");
+    expect(response.headers.getSetCookie()).toContain(`${first.cookie.split("=")[0]}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+  });
+
+  it("reports a cancelled Google consent screen as cancelled, not as invalid state", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const env = oauthEnv(new FakeD1());
+    const attempt = await start(env);
+    const response = await callback(env, `error=access_denied&state=${attempt.state}`, [attempt.cookie]);
+    expect(response.headers.get("location")).toBe("/?auth_error=GOOGLE_SIGN_IN_CANCELLED");
+  });
+
+  it("reports an attempt older than ten minutes as expired", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const env = oauthEnv(new FakeD1());
+    const state = "expired-state-value-0001";
+    const transaction = b64url(JSON.stringify({ state, nonce: "n", verifier: "v", exp: Math.floor(Date.now() / 1000) - 1 }));
+    const response = await callback(env, `code=code&state=${state}`, [`zkd_google_tx_${state.slice(0, 16)}=${transaction}`]);
+    expect(response.headers.get("location")).toBe("/?auth_error=GOOGLE_STATE_EXPIRED");
+  });
+
+  it("still rejects a callback whose state matches no stored attempt", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const env = oauthEnv(new FakeD1());
+    const attempt = await start(env);
+    const response = await callback(env, "code=code&state=forged-state-value-xyz", [attempt.cookie]);
+    expect(response.headers.get("location")).toBe("/?auth_error=GOOGLE_STATE_INVALID");
   });
 });
 

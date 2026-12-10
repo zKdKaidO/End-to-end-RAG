@@ -126,11 +126,15 @@ function redirectWithCookies(location: string, cookies: string[]) {
   for (const value of cookies) headers.append("set-cookie", value);
   return new Response(null, { status: 302, headers });
 }
-function oauthCookie(value: string, maxAge?: number) { return `zkd_google_tx=${value}; Path=/; HttpOnly; Secure; SameSite=Lax${maxAge === undefined ? "; Max-Age=0" : `; Max-Age=${maxAge}`}`; }
+// Each sign-in attempt gets its own cookie (keyed by its state) so a second click, a second tab or a
+// retry cannot overwrite the transaction an earlier Google redirect is about to come back to.
+const LEGACY_TX_COOKIE = "zkd_google_tx";
+function txCookieName(state: string) { return `${LEGACY_TX_COOKIE}_${state.slice(0, 16)}`; }
+function oauthCookie(value: string, maxAge?: number, name = LEGACY_TX_COOKIE) { return `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax${maxAge === undefined ? "; Max-Age=0" : `; Max-Age=${maxAge}`}`; }
 function random() { return b64url(crypto.getRandomValues(new Uint8Array(32))); }
 async function pkceChallenge(verifier: string) { return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes(verifier)))); }
 function callbackUrl(env: Env) { return `${env.PUBLIC_ORIGIN}/api/v1/auth/google/callback`; }
-function oauthFailure(code: string) { console.warn("google_auth_failure", { code }); return redirect(`/?auth_error=${encodeURIComponent(code)}`, { "set-cookie": oauthCookie("") }); }
+function oauthFailure(code: string, txCookie = LEGACY_TX_COOKIE) { console.warn("google_auth_failure", { code }); return redirect(`/?auth_error=${encodeURIComponent(code)}`, { "set-cookie": oauthCookie("", undefined, txCookie) }); }
 function decodeJson(value: string) { return JSON.parse(new TextDecoder().decode(b64decode(value))) as Record<string, unknown>; }
 async function googleJwks(force = false) {
   if (!force && jwksCache && jwksCache.expiresAt > nowMs()) return jwksCache.keys;
@@ -325,20 +329,25 @@ export default { async fetch(request: Request, env: Env): Promise<Response> {
       const tx = b64url(bytes(JSON.stringify({ state, nonce, verifier, exp: unix() + 600 })));
       const authorization = new URL("https://accounts.google.com/o/oauth2/v2/auth");
       authorization.search = new URLSearchParams({ response_type: "code", client_id: env.GOOGLE_CLIENT_ID, redirect_uri: callbackUrl(env), scope: "openid email profile", state, nonce, code_challenge: await pkceChallenge(verifier), code_challenge_method: "S256" }).toString();
-      console.info("google_auth_start"); return redirect(authorization.toString(), { "set-cookie": oauthCookie(tx, 600) });
+      console.info("google_auth_start"); return redirect(authorization.toString(), { "set-cookie": oauthCookie(tx, 600, txCookieName(state)) });
     }
     if (path === "/api/v1/auth/google/callback" && request.method === "GET") {
       if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return oauthFailure("GOOGLE_CONFIGURATION_UNAVAILABLE");
-      const txRaw = cookie(request, "zkd_google_tx"); const state = new URL(request.url).searchParams.get("state"); const code = new URL(request.url).searchParams.get("code");
-      if (!txRaw || !state || !code) return oauthFailure("GOOGLE_STATE_INVALID");
-      let tx: Record<string, unknown>; try { tx = decodeJson(txRaw); } catch { return oauthFailure("GOOGLE_STATE_INVALID"); }
-      if (tx.exp !== undefined && (typeof tx.exp !== "number" || tx.exp < unix()) || typeof tx.state !== "string" || !fixedTimeEqual(bytes(state), bytes(tx.state)) || typeof tx.nonce !== "string" || typeof tx.verifier !== "string") return oauthFailure("GOOGLE_STATE_INVALID");
+      const params = new URL(request.url).searchParams; const state = params.get("state"); const code = params.get("code"); const googleError = params.get("error");
+      const perAttempt = state ? txCookieName(state) : null;
+      const txCookie = perAttempt && cookie(request, perAttempt) !== undefined ? perAttempt : LEGACY_TX_COOKIE;
+      if (googleError) return oauthFailure(googleError === "access_denied" ? "GOOGLE_SIGN_IN_CANCELLED" : "GOOGLE_AUTH_FAILED", txCookie);
+      const txRaw = cookie(request, txCookie);
+      if (!txRaw || !state || !code) return oauthFailure("GOOGLE_STATE_INVALID", txCookie);
+      let tx: Record<string, unknown>; try { tx = decodeJson(txRaw); } catch { return oauthFailure("GOOGLE_STATE_INVALID", txCookie); }
+      if (typeof tx.state !== "string" || !fixedTimeEqual(bytes(state), bytes(tx.state)) || typeof tx.nonce !== "string" || typeof tx.verifier !== "string") return oauthFailure("GOOGLE_STATE_INVALID", txCookie);
+      if (tx.exp !== undefined && (typeof tx.exp !== "number" || tx.exp < unix())) return oauthFailure("GOOGLE_STATE_EXPIRED", txCookie);
       try {
         const tokenResponse = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: callbackUrl(env), grant_type: "authorization_code", code_verifier: tx.verifier }).toString() });
         if (!tokenResponse.ok) throw new Error("GOOGLE_AUTH_FAILED"); const token = await tokenResponse.json() as { id_token?: string }; if (typeof token.id_token !== "string") throw new Error("GOOGLE_AUTH_FAILED");
         const identity = await verifyGoogleIdToken(token.id_token, env, tx.nonce); const user = await resolveGoogleIdentity(env, identity.sub, identity.email); if (user.status !== "ACTIVE") throw new Error("GOOGLE_AUTH_FAILED"); const session = await createSession(env, user);
-        console.info("google_auth_success", { user_id: user.id }); return redirectWithCookies("/", [cookieHeader(session, Number(env.SESSION_TTL_SECONDS)), oauthCookie("")]);
-      } catch (failure) { return oauthFailure(failure instanceof Error && failure.message === "GOOGLE_ACCOUNT_LINK_CONFLICT" ? "GOOGLE_ACCOUNT_LINK_CONFLICT" : "GOOGLE_AUTH_FAILED"); }
+        console.info("google_auth_success", { user_id: user.id }); return redirectWithCookies("/", [cookieHeader(session, Number(env.SESSION_TTL_SECONDS)), oauthCookie("", undefined, txCookie)]);
+      } catch (failure) { return oauthFailure(failure instanceof Error && failure.message === "GOOGLE_ACCOUNT_LINK_CONFLICT" ? "GOOGLE_ACCOUNT_LINK_CONFLICT" : "GOOGLE_AUTH_FAILED", txCookie); }
     }
     if (path === "/api/v1/auth/login" && request.method === "POST") {
       const payload = await parseJson(request);
