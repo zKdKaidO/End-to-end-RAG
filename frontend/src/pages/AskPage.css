@@ -1474,6 +1474,14 @@
   background: var(--accent-hover);
 }
 
+.zkd-compute-setup ol { margin: 0; padding: 0 0 0 18px; display: grid; gap: 16px; font-size: 13px; line-height: 1.5; }
+.zkd-compute-setup li > span { display: block; margin-bottom: 8px; }
+.zkd-compute-setup li > small { display: block; margin-top: 8px; color: var(--zkd-muted); font-size: 12px; }
+.zkd-compute-setup button:disabled { opacity: .6; cursor: default; }
+.zkd-compute-setup .zkd-link-button { margin: 0; padding: 0; border: 0; background: none; text-decoration: underline; }
+.zkd-compute-setup .notice { margin-top: 14px; }
+.zkd-compute-setup .zkd-compute-requirements { margin: 16px 0 0; }
+
 .zkd-answer-mode-trigger,
 .zkd-answer-mode-labels {
   color: var(--text);

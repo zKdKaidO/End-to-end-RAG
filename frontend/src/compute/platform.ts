@@ -52,6 +52,13 @@ export interface AnswerRequestPreparationDiagnostic {
   };
 }
 
+export interface PairingChallenge {
+  pairing_request_id: string;
+  pairing_token: string;
+  confirmation_code: string;
+  expires_at: string;
+}
+
 async function parseResponse<T>(response: Response, fallbackCode: "PLATFORM_UNAVAILABLE" | "INVALID_LOCAL_RESPONSE"): Promise<T> {
   let payload: unknown;
   try { payload = await response.json(); } catch { payload = undefined; }
@@ -76,6 +83,22 @@ export class PlatformComputeApi {
   async listLocalManifests(): Promise<LocalManifest[]> {
     const response = await this.request(apiUrl("/api/v1/compute/local-manifests"), { credentials: "include" });
     return (await parseResponse<{ manifests: LocalManifest[] }>(response, "PLATFORM_UNAVAILABLE")).manifests;
+  }
+
+  /** Start connecting a computer. The token is handed only to the local app. */
+  async createPairing(): Promise<PairingChallenge> {
+    const response = await this.request(apiUrl("/api/v1/compute/pairing-challenges"), { method: "POST", credentials: "include" });
+    return parseResponse<PairingChallenge>(response, "PLATFORM_UNAVAILABLE");
+  }
+
+  async confirmPairing(pairingRequestId: string, confirmationCode: string): Promise<void> {
+    const response = await this.request(apiUrl(`/api/v1/compute/pairing-challenges/${encodeURIComponent(pairingRequestId)}/confirm`), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmation_code: confirmationCode }),
+    });
+    await parseResponse<unknown>(response, "PLATFORM_UNAVAILABLE");
   }
 
   async requestLocalSessionGrant(deviceId: string, browserNonce: string): Promise<PlatformGrant> {

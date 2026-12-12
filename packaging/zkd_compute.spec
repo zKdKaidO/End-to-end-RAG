@@ -52,6 +52,9 @@ hiddenimports = [
     "PIL.Image",
     "PIL.ImageDraw",
     "PIL._imaging",
+    # First-run setup window, imported only when it is shown.
+    "tkinter",
+    "tkinter.ttk",
 ]
 
 for package in (

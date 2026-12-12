@@ -3,6 +3,7 @@ import { ArrowUp, FileText, LogOut, MessageSquare, PanelLeftClose, PanelLeftOpen
 import { NavLink, useNavigate, useParams } from "react-router-dom";
 import { browserComputeClient, type AnswerMode, type LocalAnswerResponse, type LocalCitation, type LocalComputeDocument, type LocalGenerationResult } from "../compute";
 import { CitedAnswer, ErrorNotice } from "../components/Common";
+import { COMPUTE_DOWNLOAD_URL, ComputeSetup } from "../components/ComputeSetup";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { ZkdWordmark } from "../components/product/ZkdWordmark";
 import type { Theme } from "../theme";
@@ -29,6 +30,8 @@ function toProductCitation(citation: LocalCitation, sources: AskSource[]): Citat
   return { source_id: citation.source_id, chunk_id: citation.chunk_id, document_id: citation.document_id, metadata_json: citation.metadata_json, provenance_json: citation.provenance_json, document_filename: source?.filename ?? null, page_start: safePage(citation.provenance_json.page_start), page_end: safePage(citation.provenance_json.page_end) };
 }
 
+function needsSetup(value: unknown) { return value instanceof Error && "code" in value && (value.code === "NO_DEVICE" || value.code === "DEVICE_REVOKED"); }
+
 export function AskPage({ user, onLogout, theme, onThemeToggle }: AskPageProps) {
   const navigate = useNavigate();
   const { sessionId } = useParams<{ sessionId?: string }>();
@@ -44,7 +47,7 @@ export function AskPage({ user, onLogout, theme, onThemeToggle }: AskPageProps) 
   const [query, setQuery] = useState("");
   const [pendingMessageId, setPendingMessageId] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [computeState, setComputeState] = useState<"CONNECTING" | "OFFLINE" | "STARTING" | "READY" | "ERROR">("CONNECTING");
+  const [computeState, setComputeState] = useState<"CONNECTING" | "NO_DEVICE" | "OFFLINE" | "STARTING" | "READY" | "ERROR">("CONNECTING");
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
   const [modelId, setModelId] = useState("Local model");
   const [answerMode, setAnswerMode] = useState<AnswerMode>(() => {
@@ -68,7 +71,7 @@ export function AskPage({ user, onLogout, theme, onThemeToggle }: AskPageProps) 
     if (deviceChanged) { setMessages([]); setActiveCitation(null); setPendingMessageId(null); }
   }, []);
 
-  useEffect(() => { let active = true; void loadLocalSources().catch((value) => { if (active) { setError(value); setComputeState("OFFLINE"); } }); return () => { active = false; }; }, [loadLocalSources]);
+  useEffect(() => { let active = true; void loadLocalSources().catch((value) => { if (!active) return; if (needsSetup(value)) { setComputeState("NO_DEVICE"); return; } setError(value); setComputeState("OFFLINE"); }); return () => { active = false; }; }, [loadLocalSources]);
   useEffect(() => { if (sessionId) navigate("/ask", { replace: true }); }, [navigate, sessionId]);
   useEffect(() => { window.localStorage.setItem("zkd-sidebar-collapsed", sidebarCollapsed ? "1" : "0"); }, [sidebarCollapsed]);
   useEffect(() => { window.localStorage.setItem("zkd-answer-mode", answerMode); }, [answerMode]);
@@ -83,8 +86,11 @@ export function AskPage({ user, onLogout, theme, onThemeToggle }: AskPageProps) 
 
   const startNewInquiry = () => { setMessages([]); setPendingMessageId(null); setQuery(""); setError(null); setActiveCitation(null); navigate("/ask"); };
   const startCompute = () => {
-    setError(null); setComputeState("STARTING");
     window.location.href = "zkd://start";
+    waitForCompute();
+  };
+  const waitForCompute = () => {
+    setError(null); setComputeState("STARTING");
     const delays = [750, 1250, 2000, 3000, 4000];
     let attempt = 0;
     const retry = () => {
@@ -141,7 +147,7 @@ export function AskPage({ user, onLogout, theme, onThemeToggle }: AskPageProps) 
     {theme && onThemeToggle ? <ThemeToggle className="zkd-mobile-theme-toggle" theme={theme} onToggle={onThemeToggle} /> : null}
 
     <main className={`zkd-chat ${isNewInquiry ? "zkd-chat--new" : ""}`}>
-      {computeState === "CONNECTING" || computeState === "OFFLINE" || computeState === "STARTING" || computeState === "ERROR" ? <section className="zkd-compute-offline" aria-live="polite"><span className={`zkd-compute-dot ${computeState === "STARTING" || computeState === "CONNECTING" ? "starting" : ""}`} /> <div><strong>{computeState === "CONNECTING" ? "Connecting to ZKD Compute..." : computeState === "STARTING" ? "Starting ZKD Compute..." : computeState === "ERROR" ? "ZKD Compute didn't start." : "Local Compute is offline"}</strong><p>ZKD Compute runs documents and AI locally on your computer.</p>{error ? <ErrorNotice error={error} /> : null}{computeState === "ERROR" ? <button type="button" onClick={() => void loadLocalSources().catch((value) => { setError(value); setComputeState("ERROR"); })}>Try Again</button> : null}<button type="button" className="primary" onClick={startCompute}>Start ZKD Compute</button><a href={import.meta.env.VITE_ZKD_COMPUTE_DOWNLOAD_URL || undefined} onClick={(event) => { if (!import.meta.env.VITE_ZKD_COMPUTE_DOWNLOAD_URL) event.preventDefault(); }}>Download ZKD Compute</a></div></section> : <>{error ? <div className="zkd-error"><ErrorNotice error={error} /></div> : null}
+      {computeState === "NO_DEVICE" ? <ComputeSetup onConnected={waitForCompute} /> : computeState === "CONNECTING" || computeState === "OFFLINE" || computeState === "STARTING" || computeState === "ERROR" ? <section className="zkd-compute-offline" aria-live="polite"><span className={`zkd-compute-dot ${computeState === "STARTING" || computeState === "CONNECTING" ? "starting" : ""}`} /> <div><strong>{computeState === "CONNECTING" ? "Connecting to ZKD Compute..." : computeState === "STARTING" ? "Starting ZKD Compute..." : computeState === "ERROR" ? "ZKD Compute didn't start." : "Local Compute is offline"}</strong><p>ZKD Compute runs documents and AI locally on your computer.</p>{error ? <ErrorNotice error={error} /> : null}{computeState === "ERROR" ? <button type="button" onClick={() => void loadLocalSources().catch((value) => { setError(value); setComputeState("ERROR"); })}>Try Again</button> : null}<button type="button" className="primary" onClick={startCompute}>Start ZKD Compute</button><a href={COMPUTE_DOWNLOAD_URL}>Download ZKD Compute</a></div></section> : <>{error ? <div className="zkd-error"><ErrorNotice error={error} /></div> : null}
       {isNewInquiry ? <section className="zkd-home"><ZkdWordmark size="hero" /><Composer query={query} modelId={modelId} answerMode={answerMode} pending={Boolean(pendingMessageId)} selectionRequired={selectionRequired} variant="hero" onChange={setQuery} onAnswerModeChange={setAnswerMode} onSubmit={() => void submit()} /></section> : <>
         <header className="zkd-chat-header"><span>Conversation</span></header>
         <div className="zkd-transcript"><div className="zkd-transcript-inner">{messages.map((message) => message.kind === "USER" ? <article className="zkd-message zkd-message--user" key={message.id}><div className="zkd-user-bubble">{message.content}</div></article> : <LocalAnswer key={message.id} message={message} onCitation={setActiveCitation} onRetry={() => retry(message)} />)}</div></div>

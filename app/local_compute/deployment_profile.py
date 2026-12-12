@@ -14,6 +14,9 @@ from .settings import PRODUCT_ORIGIN, default_data_root
 
 
 STAGING_ORIGIN = "https://zkd-control-plane-staging.zkd-rag.workers.dev"
+# Public halves of the platform grant-signing keys. They only verify grants, so
+# they ship with the app; a file in the data root still overrides them.
+PRODUCTION_GRANT_PUBLIC_KEY = "ynvEhG+bE0YQqgZePQH/rprLW3ldTI1MA5Y1IqPMkJw="
 STAGING_GRANT_PUBLIC_KEY = "E3k/VqWnBvaK9o+0jB/6Qom0Gk3GNCNYzrHseOkS2m8="
 
 
@@ -41,6 +44,10 @@ class DeploymentProfile:
     @property
     def public_key_path(self) -> Path:
         return self.data_root() / "config" / "platform-grant-public.b64"
+
+    @property
+    def bundled_public_key(self) -> str:
+        return STAGING_GRANT_PUBLIC_KEY if self.is_staging else PRODUCTION_GRANT_PUBLIC_KEY
 
     @property
     def is_staging(self) -> bool:

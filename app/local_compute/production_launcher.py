@@ -12,6 +12,7 @@ import base64
 import getpass
 import json
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -127,6 +128,7 @@ _disable_frozen_model_progress()
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from app.local_compute import model_setup
 from app.local_compute.catalog import LocalCatalog
 from app.local_compute.credentials import WindowsDpapiDeviceCredentialStore, public_key_b64
 from app.local_compute.deployment_profile import ComputeDeploymentProfile, DeploymentProfile, get_profile, provision_staging_public_key
@@ -143,6 +145,7 @@ from app.local_compute.tray import WindowsTray
 
 USER_AGENT = "ZKD-Compute/0.1.0"
 _DIAGNOSTIC_PAYLOAD_ENV = "ZKD_COMPUTE_DIAGNOSTIC_PAYLOAD_B64"
+PAIRING_REQUIRED = 2
 _active_profile = get_profile()
 
 
@@ -210,7 +213,7 @@ def platform_public_key_path() -> Path:
 def read_platform_public_key() -> str:
     path = platform_public_key_path()
     if not path.is_file():
-        raise RuntimeError("PLATFORM_PUBLIC_KEY_NOT_FOUND")
+        return active_profile().bundled_public_key
     value = path.read_text(encoding="utf-8").strip()
     if not value:
         raise RuntimeError("PLATFORM_PUBLIC_KEY_EMPTY")
@@ -221,12 +224,10 @@ def credential_store() -> WindowsDpapiDeviceCredentialStore:
     return WindowsDpapiDeviceCredentialStore(credential_path())
 
 
-def ensure_device_key() -> Ed25519PrivateKey:
-    store = credential_store()
-    key = store.load_private_key()
-    if key is None:
-        key = Ed25519PrivateKey.generate()
-        store.save_private_key(key)
+def new_device_key() -> Ed25519PrivateKey:
+    """A fresh identity per pairing: the platform accepts each key only once."""
+    key = Ed25519PrivateKey.generate()
+    credential_store().save_private_key(key)
     return key
 
 
@@ -381,7 +382,7 @@ def pair(pairing_request_id: str, pairing_token: str) -> int:
     existing = paired_state()
     if existing is not None:
         return 0
-    key, settings = ensure_device_key(), build_settings()
+    key, settings = new_device_key(), build_settings()
     runtime = LocalComputeRuntime(settings, credential_store=credential_store())
     server = LoopbackControlServer(runtime, failure_reporter=bootstrap_log)
     runtime.start()
@@ -405,14 +406,92 @@ def interactive_pair() -> int:
     return pair(request_id, token)
 
 
+def run_setup() -> int:
+    """Show the first-run window; a second copy simply exits."""
+    from app.local_compute.setup_window import run_setup_window
+
+    with WindowsSingleInstance(active_profile().mutex_name + ".Setup"):
+        bootstrap_log("setup_window_opened")
+        return run_setup_window(local_model_cache_path(), lambda: paired_state() is not None, platform_api())
+
+
+def spawn_setup() -> None:
+    """Open setup in its own process so it never blocks the runtime."""
+    if not getattr(sys, "frozen", False):
+        return
+    try:
+        subprocess.Popen([sys.executable, "--setup", "--profile", active_profile().name.value], close_fds=True, shell=False)
+    except OSError as exc:
+        bootstrap_log("setup_spawn_failed", exc)
+
+
+def prepare_generation(runtime: LocalComputeRuntime, cache_dir: Path, stopping: threading.Event) -> None:
+    """Start an installed Ollama, open setup when a model is missing, then keep
+    the advertised generation capability in step with what is installed."""
+    if not model_setup.ollama_running() and model_setup.start_ollama():
+        for _ in range(15):
+            if model_setup.ollama_running() or stopping.wait(2):
+                break
+    if not (model_setup.generation_model_ready() and model_setup.local_files_ready(cache_dir)):
+        bootstrap_log("models_missing")
+        spawn_setup()
+    while True:
+        ready = model_setup.generation_model_ready()
+        runtime.update_generation_capability("READY" if ready else "MODEL_UNAVAILABLE")
+        if stopping.wait(30):
+            return
+
+
+def run_compute() -> int:
+    """Own the runtime mutex; an unpaired PC gets the setup window instead."""
+    with WindowsSingleInstance(active_profile().mutex_name):
+        result = run_background()
+    return run_setup() if result == PAIRING_REQUIRED else result
+
+
+def message_box(text: str, *, ask: bool = False) -> bool:
+    """Native dialog for the windowed app. ``ask`` returns the user's choice."""
+    if os.name != "nt":
+        return False
+    import ctypes
+
+    icon_and_buttons = 0x24 if ask else 0x40  # question + yes/no, or information
+    return ctypes.windll.user32.MessageBoxW(None, text, "ZKD Compute", icon_and_buttons | 0x50000) == 6
+
+
+PAIRING_MESSAGES = {
+    "PLATFORM_HTTP_400": "This connection request has expired. Go back to the ZKD website and choose Connect this computer again.",
+    "PLATFORM_UNREACHABLE": "ZKD could not be reached. Check your internet connection, then try again.",
+}
+
+
+def run_pairing_link(request_id: str, token: str) -> int:
+    """Handle the website's Connect button, then stay running."""
+    if paired_state() is not None:
+        # Never let a link silently move this PC, and its documents, elsewhere.
+        bootstrap_log("pairing_already_paired")
+        message_box("This computer is already connected to a ZKD account.\n\nOn the website, sign in with the account you used the first time.")
+    else:
+        if not message_box("Connect this computer to the ZKD account you are signed in to in your browser?", ask=True):
+            bootstrap_log("pairing_declined")
+            return 0
+        try:
+            pair(request_id, token)
+        except Exception as exc:
+            bootstrap_log("pairing_failed", exc)
+            message_box(PAIRING_MESSAGES.get(str(exc), "This computer could not be connected. Please try again from the ZKD website."))
+            return 1
+        bootstrap_log("pairing_complete")
+    return run_compute()
+
+
 def run_background() -> int:
     paired = paired_state()
     bootstrap_log("local_state_loaded")
     if paired is None:
         bootstrap_log("pairing_required")
-        return 2
+        return PAIRING_REQUIRED
     settings = build_settings()
-    model_ready = E5ModelProvisioner(settings.embedding_model_cache_dir).is_ready()
     runtime = LocalComputeRuntime(settings, credential_store=credential_store())
     server = LoopbackControlServer(runtime, failure_reporter=bootstrap_log)
     stopping = threading.Event()
@@ -443,10 +522,12 @@ def run_background() -> int:
         runtime.control_channel.start()
         tray.start()
         bootstrap_log("control_thread_started")
-        # A release-bundled, checksum-pinned sidecar may be supplied later.
-        # Never launch/download an unverified binary merely because it exists.
-        if model_ready:
-            runtime.update_generation_capability("MODEL_UNAVAILABLE")
+        threading.Thread(
+            target=prepare_generation,
+            args=(runtime, settings.embedding_model_cache_dir, stopping),
+            name="zkd-generation-check",
+            daemon=True,
+        ).start()
         bootstrap_log("runtime_ready")
         while not stopping.wait(0.5):
             tray.refresh()
@@ -484,8 +565,7 @@ def run_protocol(command: ProtocolCommand) -> int:
         return 0
     # A second start invocation meets the mutex and exits without changing the
     # endpoint generation or binding a second loopback port.
-    with WindowsSingleInstance(active_profile().mutex_name):
-        return run_background()
+    return run_compute()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -506,6 +586,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pair", action="store_true")
     parser.add_argument("--pair-uri")
     parser.add_argument("--background", action="store_true")
+    parser.add_argument("--setup", action="store_true")
     parser.add_argument("--profile", choices=[item.value for item in ComputeDeploymentProfile], default=ComputeDeploymentProfile.PRODUCTION.value)
     parser.add_argument("--provision-staging-key", action="store_true")
     parser.add_argument("--diagnostic-answer-pipeline", action="store_true", help=argparse.SUPPRESS)
@@ -515,7 +596,7 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.data_root:
         import os
         os.environ["ZKD_COMPUTE_DATA_ROOT"] = str(Path(arguments.data_root).resolve())
-    if sum(bool(value) for value in (arguments.status, arguments.pair, arguments.pair_uri, arguments.background, arguments.provision_staging_key, arguments.diagnostic_answer_pipeline)) > 1:
+    if sum(bool(value) for value in (arguments.status, arguments.pair, arguments.pair_uri, arguments.background, arguments.setup, arguments.provision_staging_key, arguments.diagnostic_answer_pipeline)) > 1:
         parser.error("Choose one launcher mode.")
     try:
         bootstrap_log("launcher_enter")
@@ -528,11 +609,12 @@ def main(argv: list[str] | None = None) -> int:
             return run_developer_answer_pipeline()
         if arguments.pair_uri:
             request = parse_pairing_uri(arguments.pair_uri)
-            return pair(request.request_id, request.token)
+            return run_pairing_link(request.request_id, request.token)
         if arguments.pair:
             return interactive_pair()
-        with WindowsSingleInstance(active_profile().mutex_name):
-            return run_background()
+        if arguments.setup:
+            return run_setup()
+        return run_compute()
     except AlreadyRunningError:
         bootstrap_log("already_running")
         return 0

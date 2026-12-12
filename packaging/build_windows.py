@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -16,9 +16,9 @@ SPEC = ROOT / "packaging" / "zkd_compute.spec"
 
 
 def main() -> int:
-    pyinstaller = shutil.which("pyinstaller")
-
-    if not pyinstaller:
+    # Use this interpreter, never whichever PyInstaller happens to be on PATH:
+    # it decides which packages end up inside the app.
+    if importlib.util.find_spec("PyInstaller") is None:
         print(
             "PyInstaller is required: "
             "python -m pip install -r requirements-local-compute.txt",
@@ -47,7 +47,9 @@ def main() -> int:
     env["ZKD_BUILD_ROOT"] = str(ROOT)
 
     command = [
-        pyinstaller,
+        sys.executable,
+        "-m",
+        "PyInstaller",
         "--noconfirm",
         "--clean",
         "--distpath",
@@ -59,7 +61,7 @@ def main() -> int:
 
     print("Building ZKD Compute...")
     print("Repository root:", ROOT)
-    print("PyInstaller:", pyinstaller)
+    print("Python:", sys.executable)
     print("Spec:", SPEC)
     print("Launcher:", launcher)
     print("Dist:", DIST)

@@ -235,9 +235,14 @@ class PlatformControlClient:
         if 200 <= status < 300:
             return response
 
+        # Edge/proxy error pages also answer with JSON, but with a text detail.
+        detail = response.get("detail")
+
         code = (
-            response.get("detail", {}).get(
-                "error_code"
+            (
+                detail.get("error_code")
+                if isinstance(detail, dict)
+                else None
             )
             or response.get("error_code")
             or "CONTROL_CHANNEL_UNAVAILABLE"
