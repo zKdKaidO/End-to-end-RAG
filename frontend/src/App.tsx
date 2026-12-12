@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Activity, FileText, FlaskConical, LogOut, Moon, Search, Sun } from "lucide-react";
+import { Activity, FileText, FlaskConical, LogOut, Search } from "lucide-react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api/client";
 import { clearBrowserComputeClient } from "./compute";
 import { StatusBadge } from "./components/Common";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { AskPage } from "./pages/AskPage";
 import { DebugPage } from "./pages/DebugPage";
 import { DocumentsPage } from "./pages/DocumentsPage";
@@ -11,8 +12,7 @@ import { EvaluationPage } from "./pages/EvaluationPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PublicLegalPage } from "./pages/PublicLegalPage";
 import type { AuthUser } from "./types";
-
-type Theme = "light" | "dark";
+import { applyTheme, initialTheme, type Theme } from "./theme";
 
 const NAVIGATION = [
   { to: "/ask", label: "Ask", icon: Search, admin: false },
@@ -20,18 +20,6 @@ const NAVIGATION = [
   { to: "/debug", label: "Debug", icon: Activity, admin: true },
   { to: "/evaluation", label: "Evaluation", icon: FlaskConical, admin: true },
 ];
-
-function initialTheme(): Theme {
-  const stored = window.localStorage.getItem("legal-rag-theme");
-
-  if (stored === "light" || stored === "dark") {
-    return stored;
-  }
-
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
 
 export function App() {
   const location = useLocation();
@@ -49,9 +37,12 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("legal-rag-theme", theme);
+    applyTheme(theme);
   }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((value) => (value === "light" ? "dark" : "light"));
+  };
 
   useEffect(() => {
     let active = true;
@@ -175,7 +166,16 @@ export function App() {
   if (!user) {
     return (
       <Routes>
-        <Route path="*" element={<LoginPage onAuthenticated={setUser} />} />
+        <Route
+          path="*"
+          element={
+            <LoginPage
+              onAuthenticated={setUser}
+              theme={theme}
+              onThemeToggle={toggleTheme}
+            />
+          }
+        />
       </Routes>
     );
   }
@@ -248,32 +248,12 @@ export function App() {
               <span>Sign out</span>
             </button>
 
-            <button
+            <ThemeToggle
               className="theme-toggle"
-              type="button"
-              aria-label={
-                theme === "light"
-                  ? "Use dark theme"
-                  : "Use light theme"
-              }
-              onClick={() =>
-                setTheme((value) =>
-                  value === "light" ? "dark" : "light",
-                )
-              }
-            >
-              {theme === "light" ? (
-                <Moon size={16} />
-              ) : (
-                <Sun size={16} />
-              )}
-
-              <span>
-                {theme === "light"
-                  ? "Dark theme"
-                  : "Light theme"}
-              </span>
-            </button>
+              theme={theme}
+              onToggle={toggleTheme}
+              showLabel
+            />
 
             <div className="runtime-status">
               <div>
@@ -302,6 +282,8 @@ export function App() {
               <DocumentsPage
                 user={user}
                 onLogout={() => void logout()}
+                theme={theme}
+                onThemeToggle={toggleTheme}
               />
             }
           />
@@ -312,6 +294,8 @@ export function App() {
               <AskPage
                 user={user}
                 onLogout={() => void logout()}
+                theme={theme}
+                onThemeToggle={toggleTheme}
               />
             }
           />
@@ -322,6 +306,8 @@ export function App() {
               <AskPage
                 user={user}
                 onLogout={() => void logout()}
+                theme={theme}
+                onThemeToggle={toggleTheme}
               />
             }
           />

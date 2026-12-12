@@ -1,24 +1,37 @@
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+  font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
-  color: #20242b;
-  background: #f6f7f8;
-  --bg: #f6f7f8;
+  color: #1c232b;
+  background: #f6f8fb;
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --bg: #f6f8fb;
   --surface: #ffffff;
-  --surface-subtle: #f8f9fa;
-  --surface-active: #eef2f6;
-  --line: #dfe3e8;
-  --line-strong: #c7cdd4;
-  --text: #20242b;
-  --muted: #66707c;
-  --faint: #8c959f;
-  --accent: #285b8f;
-  --accent-hover: #1f4c79;
-  --accent-soft: #edf4fa;
+  --surface-2: #f1f4f7;
+  --surface-hover: #e9eef4;
+  --border: #d9e0e8;
+  --border-strong: #bdc8d4;
+  --text: #1c232b;
+  --text-muted: #657180;
+  --accent: #2563a5;
+  --accent-hover: #1d4f85;
+  --accent-soft: #eaf2fb;
+  --danger: #b2434d;
+  --surface-subtle: var(--surface-2);
+  --surface-active: var(--surface-hover);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  --muted: var(--text-muted);
+  --faint: #8190a0;
   --good: #23744b;
   --good-bg: #edf8f2;
   --warn: #8a5d13;
@@ -32,20 +45,27 @@
 }
 
 :root[data-theme="dark"] {
-  color: #e4e8ec;
-  background: #101214;
-  --bg: #101214;
-  --surface: #171a1e;
-  --surface-subtle: #1b1f24;
-  --surface-active: #242a31;
-  --line: #30363d;
-  --line-strong: #454d57;
-  --text: #e4e8ec;
-  --muted: #a2aab4;
-  --faint: #7f8994;
-  --accent: #7fb0df;
-  --accent-hover: #9bc4e9;
-  --accent-soft: #1b2b3a;
+  color-scheme: dark;
+  color: #edf2f7;
+  background: #11161d;
+  --bg: #11161d;
+  --surface: #18202a;
+  --surface-2: #202a35;
+  --surface-hover: #2a3643;
+  --border: #344353;
+  --border-strong: #4a5d70;
+  --text: #edf2f7;
+  --text-muted: #a8b6c5;
+  --accent: #8fc3f7;
+  --accent-hover: #b7dbff;
+  --accent-soft: #1d3348;
+  --danger: #ff9ba3;
+  --surface-subtle: var(--surface-2);
+  --surface-active: var(--surface-hover);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  --muted: var(--text-muted);
+  --faint: #8c9aa9;
   --good: #75c99a;
   --good-bg: #172820;
   --warn: #e0b967;
@@ -57,6 +77,7 @@
 * { box-sizing: border-box; }
 html { min-width: 0; background: var(--bg); }
 body { margin: 0; min-width: 0; min-height: 100vh; background: var(--bg); color: var(--text); }
+body { font-family: var(--font-sans); line-height: 1.55; text-rendering: optimizeLegibility; }
 button, input, textarea, select { font: inherit; }
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

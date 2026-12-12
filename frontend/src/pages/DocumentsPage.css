@@ -2,8 +2,8 @@
   width: 100%;
   height: 100dvh;
   overflow-y: auto;
-  background: #ffffff;
-  color: #171717;
+  background: var(--bg);
+  color: var(--text);
 }
 
 .zkd-documents-inner {
@@ -592,4 +592,148 @@
   .zkd-document-actions {
     opacity: 1;
   }
+}
+
+/* Theme token bridge: Documents keeps its compact library layout while using
+   the same global semantic surfaces as the rest of the workspace. */
+.zkd-documents {
+  --document-panel: var(--surface);
+  --document-subtle: var(--surface-2);
+  --document-hover: var(--surface-hover);
+  --document-border: var(--border);
+  --document-text: var(--text);
+  --document-muted: var(--text-muted);
+}
+
+.zkd-documents-header h1,
+.zkd-document-name strong,
+.zkd-document-knowledge strong,
+.zkd-status-indicator {
+  color: var(--document-text);
+}
+
+.zkd-documents-header p,
+.zkd-access-control,
+.zkd-document-count,
+.zkd-document-name small,
+.zkd-document-knowledge span,
+.zkd-document-date,
+.zkd-status-legend > span,
+.zkd-document-loading {
+  color: var(--document-muted);
+}
+
+.zkd-access-control select,
+.zkd-document-filter,
+.zkd-document-search,
+.zkd-refresh-button,
+.zkd-load-more {
+  border-color: var(--document-border);
+  background: var(--document-panel);
+  color: var(--document-text);
+}
+
+.zkd-document-search input {
+  color: var(--document-text);
+}
+
+.zkd-document-search input::placeholder {
+  color: var(--document-muted);
+}
+
+.zkd-document-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.zkd-upload-button {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.zkd-upload-button:hover {
+  background: var(--accent-hover);
+}
+
+.zkd-document-metric,
+.zkd-document-library,
+.zkd-status-legend {
+  border-color: var(--document-border);
+  background: var(--document-panel);
+}
+
+.zkd-document-metric span,
+.zkd-document-metric-icon {
+  color: var(--document-muted);
+}
+
+.zkd-document-metric strong {
+  color: var(--document-text);
+}
+
+.zkd-document-metric-icon,
+.zkd-document-list-header {
+  background: var(--document-subtle);
+}
+
+.zkd-document-toolbar,
+.zkd-status-legend,
+.zkd-document-list-header {
+  border-color: var(--document-border);
+}
+
+.zkd-document-list-header {
+  color: var(--document-muted);
+}
+
+.zkd-document-row {
+  border-color: var(--document-border);
+  background: var(--document-panel);
+}
+
+.zkd-document-row:hover {
+  background: var(--document-hover);
+}
+
+.zkd-document-main,
+.zkd-document-main:hover,
+.zkd-document-main:active,
+.zkd-document-main:focus-visible {
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+
+.zkd-document-file-icon {
+  border-color: var(--document-border);
+  background: var(--document-subtle);
+  color: var(--document-muted);
+}
+
+.zkd-document-actions button {
+  color: var(--document-muted);
+}
+
+.zkd-document-actions button:hover:not(:disabled) {
+  background: var(--document-subtle);
+  color: var(--document-text);
+}
+
+.zkd-document-actions button.is-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  color: var(--danger);
+}
+
+.zkd-refresh-button:hover:not(:disabled),
+.zkd-load-more:hover {
+  border-color: var(--document-border);
+  background: var(--document-hover);
+  color: var(--document-text);
+}
+
+.zkd-upload-message {
+  border-color: color-mix(in srgb, var(--good) 28%, var(--document-border));
+  background: var(--good-bg);
+  color: var(--good);
 }

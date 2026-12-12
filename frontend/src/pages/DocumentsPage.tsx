@@ -5,6 +5,7 @@ import { DocumentDeleteDialog } from "../components/documents/DocumentDeleteDial
 import type { DocumentFilter } from "../components/documents/documentStatus";
 import { browserComputeClient, type LocalComputeDocument } from "../compute";
 import { ProductShell } from "../components/product/ProductShell";
+import type { Theme } from "../theme";
 import type { AuthUser, DocumentPipeline } from "../types";
 import "./DocumentsPage.css";
 
@@ -19,6 +20,8 @@ const DEFAULT_USER: AuthUser = {
 interface DocumentsPageProps {
   user?: AuthUser;
   onLogout?: () => void;
+  theme?: Theme;
+  onThemeToggle?: () => void;
 }
 
 type LocalJobSnapshot = {
@@ -44,7 +47,12 @@ type TrackedUpload = {
   filename: string;
 };
 
-export function DocumentsPage({ user = DEFAULT_USER, onLogout = () => undefined }: DocumentsPageProps) {
+export function DocumentsPage({
+  user = DEFAULT_USER,
+  onLogout = () => undefined,
+  theme,
+  onThemeToggle,
+}: DocumentsPageProps) {
   const [documents, setDocuments] = useState<LocalDocument[]>([]);
   const [selected, setSelected] = useState<LocalDocument | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LocalDocument | null>(null);
@@ -463,6 +471,8 @@ export function DocumentsPage({ user = DEFAULT_USER, onLogout = () => undefined 
     <ProductShell
       user={user}
       onLogout={onLogout}
+      theme={theme}
+      onThemeToggle={onThemeToggle}
     >
       <div className="zkd-documents">
         <div className="zkd-documents-inner">

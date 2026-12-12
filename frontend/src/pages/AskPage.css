@@ -958,7 +958,7 @@
 }
 
 /* =========================================================
-   SIDEBAR COLLAPSE — FINAL OVERRIDE
+   SIDEBAR COLLAPSE -- FINAL OVERRIDE
    ========================================================= */
 
 .zkd-ask {
@@ -1064,7 +1064,7 @@
 }
 
 /* =========================================================
-   SOURCES — REFERENCE STYLE
+   SOURCES -- REFERENCE STYLE
    ========================================================= */
 
 .zkd-sources {
@@ -1248,3 +1248,423 @@
 .zkd-answer-mode-stops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .zkd-answer-mode-stops button { border: 0; border-radius: 7px; background: transparent; color: #64748b; cursor: pointer; font-size: 10px; line-height: 1.2; padding: 5px 3px; }
 .zkd-answer-mode-stops button.selected { background: #eff6ff; color: #1d4ed8; }
+
+/* =========================================================
+   THEME TOKEN BRIDGE
+   ========================================================= */
+
+.zkd-ask {
+  --zkd-bg: var(--bg);
+  --zkd-sidebar-bg: var(--surface-2);
+  --zkd-panel-bg: var(--surface-2);
+  --zkd-text: var(--text);
+  --zkd-muted: var(--text-muted);
+  --zkd-soft-muted: var(--text-muted);
+  --zkd-line: var(--border);
+  --zkd-hover: var(--surface-hover);
+  --zkd-active: var(--accent-soft);
+  --zkd-bubble: var(--surface-2);
+  --zkd-black: var(--accent);
+  font-family: var(--font-sans);
+}
+
+.zkd-wordmark__name,
+.zkd-user-copy strong,
+.zkd-message--assistant,
+.zkd-composer textarea,
+.zkd-source-copy strong,
+.zkd-sources-header h2 {
+  color: var(--text);
+}
+
+.zkd-wordmark__ai,
+.zkd-nav-item,
+.zkd-user-copy span,
+.zkd-chat-header,
+.zkd-model,
+.zkd-select-all,
+.zkd-source-copy span,
+.zkd-source-empty {
+  color: var(--text-muted);
+}
+
+.zkd-sidebar,
+.zkd-sources {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.zkd-chat {
+  background: var(--bg);
+}
+
+/* Brand is a navigation affordance, never a selectable black button. */
+.zkd-sidebar-brand-button,
+.zkd-sidebar-brand-button:hover,
+.zkd-sidebar-brand-button:active,
+.zkd-sidebar-brand-button:focus-visible {
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+
+.zkd-sidebar-brand-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.zkd-sidebar-collapse:hover,
+.zkd-logout:hover,
+.zkd-new-button:hover,
+.zkd-load-history:hover,
+.zkd-stop:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.zkd-theme-toggle {
+  width: 100%;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.zkd-theme-toggle:hover {
+  border-color: transparent;
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.zkd-mobile-theme-toggle {
+  display: none;
+}
+
+.zkd-ask--sidebar-collapsed .zkd-theme-toggle {
+  width: 36px;
+  justify-content: center;
+  padding: 0;
+}
+
+@media (max-width: 720px) {
+  .zkd-mobile-theme-toggle {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 40;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-color: var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text-muted);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 10%);
+  }
+
+  .zkd-mobile-theme-toggle:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+}
+
+.zkd-user-avatar,
+.zkd-load-history,
+.zkd-source-search,
+.zkd-composer,
+.zkd-compute-offline,
+.zkd-answer-mode-trigger,
+.zkd-answer-mode-popover {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.zkd-chat-header {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+}
+
+.zkd-user-bubble,
+.zkd-answer-failure,
+.zkd-answer-note {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.zkd-answer-content,
+.zkd-answer-content .answer-text {
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.75;
+}
+
+.zkd-conversation-composer {
+  background: linear-gradient(to top, var(--bg) 64%, color-mix(in srgb, var(--bg) 0%, transparent));
+}
+
+.zkd-composer {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 8px 30px rgb(0 0 0 / 8%);
+}
+
+.zkd-composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 17%, transparent), 0 10px 32px rgb(0 0 0 / 10%);
+}
+
+.zkd-composer textarea::placeholder,
+.zkd-source-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.zkd-model-dot,
+.zkd-send {
+  background: var(--accent);
+}
+
+.zkd-send:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.zkd-send:disabled {
+  background: var(--border);
+  color: var(--text-muted);
+}
+
+.zkd-source-radio {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.zkd-select-all.selected .zkd-source-radio,
+.zkd-source-item.selected .zkd-source-radio {
+  border-color: var(--accent);
+}
+
+.zkd-select-all.selected .zkd-source-radio::after,
+.zkd-source-item.selected .zkd-source-radio::after {
+  background: var(--accent);
+}
+
+.zkd-source-item:hover {
+  border-color: var(--border);
+  background: var(--surface-hover);
+}
+
+.zkd-source-item.selected {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--accent-soft);
+}
+
+.zkd-compute-offline .primary {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.zkd-compute-offline .primary:hover {
+  background: var(--accent-hover);
+}
+
+.zkd-answer-mode-trigger,
+.zkd-answer-mode-labels {
+  color: var(--text);
+}
+
+.zkd-answer-mode-popover {
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+}
+
+.zkd-answer-mode-popover input {
+  accent-color: var(--accent);
+}
+
+.zkd-answer-mode-stops button {
+  color: var(--text-muted);
+}
+
+.zkd-answer-mode-stops button.selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ZKD_COLLAPSED_FOOTER_ALIGNMENT_START */
+
+/*
+ * Collapsed sidebar footer:
+ * center Theme toggle, avatar and logout on exactly the same vertical axis.
+ */
+aside:has(.zkd-user--collapsed) .zkd-user--collapsed {
+    width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+aside:has(.zkd-user--collapsed) [data-zkd-theme-toggle="true"],
+aside:has(.zkd-user--collapsed) .zkd-user-avatar,
+aside:has(.zkd-user--collapsed) .zkd-logout {
+    box-sizing: border-box;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+
+    margin-left: auto;
+    margin-right: auto;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+    flex: 0 0 32px;
+}
+
+/* Do not let inherited sidebar spacing push either button sideways. */
+aside:has(.zkd-user--collapsed) [data-zkd-theme-toggle="true"],
+aside:has(.zkd-user--collapsed) .zkd-logout {
+    inset-inline: auto;
+}
+
+/* ZKD_COLLAPSED_FOOTER_ALIGNMENT_END */
+
+
+
+
+/* MODE_DROPDOWN_COMPACT_PATCH */
+
+/* Cho popup mode không bị cắt */
+.zkd-home,
+.zkd-chat,
+.zkd-conversation-composer,
+.zkd-home form,
+.zkd-chat form,
+.zkd-home .composer,
+.zkd-chat .composer,
+.zkd-home .zkd-composer,
+.zkd-chat .zkd-composer {
+  overflow: visible !important;
+}
+
+/* Popup mode gọn 3 block */
+.zkd-home [role="menu"],
+.zkd-chat [role="menu"] {
+  min-width: 0 !important;
+  width: max-content !important;
+  max-width: calc(100vw - 32px) !important;
+  padding: 10px !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(88px, 1fr)) !important;
+  gap: 8px !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+}
+
+.zkd-home [role="menuitemradio"],
+.zkd-chat [role="menuitemradio"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 42px !important;
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+}
+
+/* Ẩn description phụ */
+.zkd-home [role="menuitemradio"] small,
+.zkd-home [role="menuitemradio"] p,
+.zkd-chat [role="menuitemradio"] small,
+.zkd-chat [role="menuitemradio"] p {
+  display: none !important;
+}
+
+/* Nếu có 2 span thì chỉ giữ span đầu */
+.zkd-home [role="menuitemradio"] span + span,
+.zkd-chat [role="menuitemradio"] span + span {
+  display: none !important;
+}
+
+/* ZKD_ANSWER_MODE_COMPACT_START */
+
+.zkd-answer-mode {
+  position: relative;
+}
+
+.zkd-answer-mode-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 60;
+
+  width: 276px;
+  max-width: calc(100vw - 32px);
+
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+
+  padding: 6px;
+
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+  box-sizing: border-box;
+}
+
+.zkd-answer-mode-option {
+  min-width: 0;
+  min-height: 38px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 0;
+  border-radius: 8px;
+
+  padding: 8px 10px;
+
+  background: transparent;
+  color: var(--text-muted);
+
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.zkd-answer-mode-option:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.zkd-answer-mode-option.selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.zkd-answer-mode-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ZKD_ANSWER_MODE_COMPACT_END */

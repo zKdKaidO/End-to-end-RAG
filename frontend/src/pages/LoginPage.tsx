@@ -1,16 +1,22 @@
-import { FormEvent, useEffect, useState } from "react";
-import { FileText, Lightbulb, Scale, Search, Sparkles } from "lucide-react";
+import { FormEvent, useState } from "react";
+import { FileText, Scale, Search, Sparkles } from "lucide-react";
 
 import { api } from "../api/client";
 import { ErrorNotice } from "../components/Common";
+import { ThemeToggle } from "../components/ThemeToggle";
+import { applyTheme, initialTheme, type Theme } from "../theme";
 import type { AuthUser } from "../types";
 
 export function LoginPage({
   onAuthenticated,
   onGoogleAuthorizationStart = (path: string) => window.location.assign(path),
+  theme: controlledTheme,
+  onThemeToggle,
 }: {
   onAuthenticated: (user: AuthUser) => void;
   onGoogleAuthorizationStart?: (path: string) => void;
+  theme?: Theme;
+  onThemeToggle?: () => void;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,26 +25,15 @@ export function LoginPage({
 
   const [videoAvailable, setVideoAvailable] = useState(true);
 
-  /*
-    Theme hiện tại.
-
-    Version này đổi trực tiếp:
-    <html data-theme="dark">
-
-    hoặc:
-    <html data-theme="light">
-
-    Chưa persist localStorage ở bước này.
-  */
-  const [darkMode, setDarkMode] = useState(
-    document.documentElement.dataset.theme === "dark"
-  );
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = darkMode
-      ? "dark"
-      : "light";
-  }, [darkMode]);
+  const [localTheme, setLocalTheme] = useState<Theme>(initialTheme);
+  const theme = controlledTheme ?? localTheme;
+  const toggleTheme = onThemeToggle ?? (() => {
+    setLocalTheme((value) => {
+      const next = value === "light" ? "dark" : "light";
+      applyTheme(next);
+      return next;
+    });
+  });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -91,28 +86,11 @@ export function LoginPage({
             </div>
 
             {/* THEME SWITCH */}
-            <button
-              type="button"
+            <ThemeToggle
               className="auth-theme-toggle"
-              onClick={() =>
-                setDarkMode((current) => !current)
-              }
-              aria-label={
-                darkMode
-                  ? "Switch to light mode"
-                  : "Switch to dark mode"
-              }
-              title={
-                darkMode
-                  ? "Light mode"
-                  : "Dark mode"
-              }
-            >
-              <Lightbulb
-                size={19}
-                strokeWidth={1.8}
-              />
-            </button>
+              theme={theme}
+              onToggle={toggleTheme}
+            />
 
           </header>
 

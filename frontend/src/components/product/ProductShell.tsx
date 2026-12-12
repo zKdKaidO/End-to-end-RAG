@@ -1,8 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { FileText, LogOut, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { ThemeToggle } from "../ThemeToggle";
 import { ZkdWordmark } from "./ZkdWordmark";
 import type { AuthUser, ChatSession } from "../../types";
+import type { Theme } from "../../theme";
 import "./ProductShell.css";
 
 type LegacySidebarConfig = {
@@ -25,6 +27,8 @@ type ProductShellProps = {
   rightOpen?: boolean;
   onCloseRight?: () => void;
   rightPanel?: ReactNode;
+  theme?: Theme;
+  onThemeToggle?: () => void;
   children: ReactNode;
 };
 
@@ -34,6 +38,8 @@ export function ProductShell({
   sidebar,
   rightOpen = false,
   rightPanel = null,
+  theme,
+  onThemeToggle,
   children,
 }: ProductShellProps) {
   const navigate = useNavigate();
@@ -120,6 +126,15 @@ export function ProductShell({
 
         <div className="zkd-product-sidebar-spacer" />
 
+        {theme && onThemeToggle ? (
+          <ThemeToggle
+            className="zkd-product-theme-toggle"
+            theme={theme}
+            onToggle={onThemeToggle}
+            showLabel={!collapsed}
+          />
+        ) : null}
+
         <div className={`zkd-product-user ${collapsed ? "is-collapsed" : ""}`}>
           <div className="zkd-product-avatar">
             {resolvedUser.email.slice(0, 1).toUpperCase()}
@@ -147,6 +162,13 @@ export function ProductShell({
       </aside>
 
       <main className="zkd-product-content">
+        {theme && onThemeToggle ? (
+          <ThemeToggle
+            className="zkd-product-mobile-theme-toggle"
+            theme={theme}
+            onToggle={onThemeToggle}
+          />
+        ) : null}
         {children}
       </main>
 

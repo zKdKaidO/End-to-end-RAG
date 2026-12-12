@@ -568,9 +568,10 @@ export class BrowserComputeClient {
     operation: ComputeOperation,
     deviceId?: string,
   ): Promise<ComputeDevice> {
-    if (!this.devices.size) {
-      await this.discover();
-    }
+    // Device presence is time-sensitive. Always refresh discovery before
+    // selecting a device so an OFFLINE snapshot cannot remain latched in
+    // browser memory after ZKD Compute has started.
+    await this.discover();
 
     if (deviceId) {
       const requested = this.devices.get(deviceId);
@@ -1113,3 +1114,4 @@ export class BrowserComputeClient {
     );
   }
 }
+

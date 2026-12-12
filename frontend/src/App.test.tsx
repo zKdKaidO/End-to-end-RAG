@@ -53,6 +53,17 @@ describe("application routes", () => {
     await waitFor(() => expect(api.logout).toHaveBeenCalledOnce());
   });
 
+  it("persists the product theme choice", async () => {
+    window.localStorage.setItem("legal-rag-theme", "light");
+    render(<MemoryRouter initialEntries={["/ask"]}><App /></MemoryRouter>);
+
+    const [desktopToggle] = await screen.findAllByRole("button", { name: "Use dark theme" });
+    fireEvent.click(desktopToggle);
+
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.localStorage.getItem("legal-rag-theme")).toBe("dark");
+  });
+
   it("renders the Documents route without changing backend semantics", async () => {
     render(<MemoryRouter initialEntries={["/documents"]}><App /></MemoryRouter>);
     expect(await screen.findByRole("heading", { name: "Documents" })).toBeInTheDocument();

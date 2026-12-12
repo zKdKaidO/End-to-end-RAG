@@ -3,11 +3,18 @@ import { ArrowUp, FileText, LogOut, MessageSquare, PanelLeftClose, PanelLeftOpen
 import { NavLink, useNavigate, useParams } from "react-router-dom";
 import { browserComputeClient, type AnswerMode, type LocalAnswerResponse, type LocalCitation, type LocalComputeDocument, type LocalGenerationResult } from "../compute";
 import { CitedAnswer, ErrorNotice } from "../components/Common";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { ZkdWordmark } from "../components/product/ZkdWordmark";
+import type { Theme } from "../theme";
 import type { AuthUser, Citation } from "../types";
 import "./AskPage.css";
 
-interface AskPageProps { user: AuthUser; onLogout: () => void; }
+interface AskPageProps {
+  user: AuthUser;
+  onLogout: () => void;
+  theme?: Theme;
+  onThemeToggle?: () => void;
+}
 interface AskSource { document_id: string; filename: string; page_count: number; chunk_count: number; }
 interface LocalUserMessage { id: string; kind: "USER"; content: string; }
 interface LocalAssistantMessage { id: string; kind: "ASSISTANT"; query: string; documentIds: string[] | null; state: "PENDING" | "COMPLETED" | "FAILED"; result?: LocalGenerationResult; provider?: LocalAnswerResponse["provider"]; citations: Citation[]; error?: unknown; }
@@ -22,7 +29,7 @@ function toProductCitation(citation: LocalCitation, sources: AskSource[]): Citat
   return { source_id: citation.source_id, chunk_id: citation.chunk_id, document_id: citation.document_id, metadata_json: citation.metadata_json, provenance_json: citation.provenance_json, document_filename: source?.filename ?? null, page_start: safePage(citation.provenance_json.page_start), page_end: safePage(citation.provenance_json.page_end) };
 }
 
-export function AskPage({ user, onLogout }: AskPageProps) {
+export function AskPage({ user, onLogout, theme, onThemeToggle }: AskPageProps) {
   const navigate = useNavigate();
   const { sessionId } = useParams<{ sessionId?: string }>();
   const computeRef = useRef<ReturnType<typeof browserComputeClient> | null>(null);
@@ -127,11 +134,14 @@ export function AskPage({ user, onLogout }: AskPageProps) {
         <NavLink to="/documents" title="Documents" className={({ isActive }) => `zkd-nav-item ${isActive ? "active" : ""}`}><FileText size={17} strokeWidth={1.8} />{!sidebarCollapsed ? <span>Documents</span> : null}</NavLink>
       </nav>
       <div className="zkd-sidebar-collapsed-space" />
+      {theme && onThemeToggle ? <ThemeToggle className="zkd-theme-toggle" theme={theme} onToggle={onThemeToggle} showLabel={!sidebarCollapsed} /> : null}
       <div className={`zkd-user ${sidebarCollapsed ? "zkd-user--collapsed" : ""}`}><div className="zkd-user-avatar">{user.email.slice(0, 1).toUpperCase()}</div>{!sidebarCollapsed ? <div className="zkd-user-copy"><strong title={user.email}>{user.email}</strong><span>{user.role}</span></div> : null}<button className="zkd-logout" type="button" aria-label="Sign out" title="Sign out" onClick={onLogout}><LogOut size={15} /></button></div>
     </aside>
 
+    {theme && onThemeToggle ? <ThemeToggle className="zkd-mobile-theme-toggle" theme={theme} onToggle={onThemeToggle} /> : null}
+
     <main className={`zkd-chat ${isNewInquiry ? "zkd-chat--new" : ""}`}>
-      {computeState === "CONNECTING" || computeState === "OFFLINE" || computeState === "STARTING" || computeState === "ERROR" ? <section className="zkd-compute-offline" aria-live="polite"><span className={`zkd-compute-dot ${computeState === "STARTING" || computeState === "CONNECTING" ? "starting" : ""}`} /> <div><strong>{computeState === "CONNECTING" ? "Connecting to ZKD Compute…" : computeState === "STARTING" ? "Starting ZKD Compute…" : computeState === "ERROR" ? "ZKD Compute didn't start." : "Local Compute is offline"}</strong><p>ZKD Compute runs documents and AI locally on your computer.</p>{error ? <ErrorNotice error={error} /> : null}{computeState === "ERROR" ? <button type="button" onClick={() => void loadLocalSources().catch((value) => { setError(value); setComputeState("ERROR"); })}>Try Again</button> : null}<button type="button" className="primary" onClick={startCompute}>Start ZKD Compute</button><a href={import.meta.env.VITE_ZKD_COMPUTE_DOWNLOAD_URL || undefined} onClick={(event) => { if (!import.meta.env.VITE_ZKD_COMPUTE_DOWNLOAD_URL) event.preventDefault(); }}>Download ZKD Compute</a></div></section> : <>{error ? <div className="zkd-error"><ErrorNotice error={error} /></div> : null}
+      {computeState === "CONNECTING" || computeState === "OFFLINE" || computeState === "STARTING" || computeState === "ERROR" ? <section className="zkd-compute-offline" aria-live="polite"><span className={`zkd-compute-dot ${computeState === "STARTING" || computeState === "CONNECTING" ? "starting" : ""}`} /> <div><strong>{computeState === "CONNECTING" ? "Connecting to ZKD Compute..." : computeState === "STARTING" ? "Starting ZKD Compute..." : computeState === "ERROR" ? "ZKD Compute didn't start." : "Local Compute is offline"}</strong><p>ZKD Compute runs documents and AI locally on your computer.</p>{error ? <ErrorNotice error={error} /> : null}{computeState === "ERROR" ? <button type="button" onClick={() => void loadLocalSources().catch((value) => { setError(value); setComputeState("ERROR"); })}>Try Again</button> : null}<button type="button" className="primary" onClick={startCompute}>Start ZKD Compute</button><a href={import.meta.env.VITE_ZKD_COMPUTE_DOWNLOAD_URL || undefined} onClick={(event) => { if (!import.meta.env.VITE_ZKD_COMPUTE_DOWNLOAD_URL) event.preventDefault(); }}>Download ZKD Compute</a></div></section> : <>{error ? <div className="zkd-error"><ErrorNotice error={error} /></div> : null}
       {isNewInquiry ? <section className="zkd-home"><ZkdWordmark size="hero" /><Composer query={query} modelId={modelId} answerMode={answerMode} pending={Boolean(pendingMessageId)} selectionRequired={selectionRequired} variant="hero" onChange={setQuery} onAnswerModeChange={setAnswerMode} onSubmit={() => void submit()} /></section> : <>
         <header className="zkd-chat-header"><span>Conversation</span></header>
         <div className="zkd-transcript"><div className="zkd-transcript-inner">{messages.map((message) => message.kind === "USER" ? <article className="zkd-message zkd-message--user" key={message.id}><div className="zkd-user-bubble">{message.content}</div></article> : <LocalAnswer key={message.id} message={message} onCitation={setActiveCitation} onRetry={() => retry(message)} />)}</div></div>
@@ -144,7 +154,7 @@ export function AskPage({ user, onLogout }: AskPageProps) {
       <div className="zkd-source-search"><Search size={14} aria-hidden="true" /><input value={sourceSearch} placeholder="Search sources" aria-label="Search sources" onChange={(event) => setSourceSearch(event.target.value)} /></div>
       <div className="zkd-source-list">{filteredDocuments.map((document) => {
         const selected = selectedDocumentIds.includes(document.document_id);
-        return <label className={`zkd-source-item ${selected ? "selected" : ""}`} key={document.document_id}><input className="zkd-source-native-input" type="checkbox" aria-label={`Include ${document.filename}`} checked={selected} onChange={() => toggleDocument(document.document_id)} /><span className="zkd-source-radio" aria-hidden="true" /><div className="zkd-source-copy"><strong title={document.filename}>{document.filename}</strong><span>{document.page_count} pages · {document.chunk_count} chunks</span></div></label>;
+        return <label className={`zkd-source-item ${selected ? "selected" : ""}`} key={document.document_id}><input className="zkd-source-native-input" type="checkbox" aria-label={`Include ${document.filename}`} checked={selected} onChange={() => toggleDocument(document.document_id)} /><span className="zkd-source-radio" aria-hidden="true" /><div className="zkd-source-copy"><strong title={document.filename}>{document.filename}</strong><span>{document.page_count} pages &middot; {document.chunk_count} chunks</span></div></label>;
       })}{!filteredDocuments.length ? <div className="zkd-source-empty">No sources found.</div> : null}</div>
     </aside>
   </div>;
@@ -154,13 +164,14 @@ function Composer({ query, modelId, answerMode, pending, selectionRequired, vari
   const disabled = !query.trim() || pending || selectionRequired;
   const [modeOpen, setModeOpen] = useState(false);
   const modeLabels: Record<AnswerMode, string> = { EXACT: "Exact", BALANCED: "Balanced", EXPLORE: "Explore" };
-  const descriptions: Record<AnswerMode, string> = { EXACT: "Direct evidence only", BALANCED: "Semantic synthesis with strong evidence", EXPLORE: "Broader document reasoning" };
+  const descriptions: Record<AnswerMode, string> = { EXACT: "", BALANCED: "", EXPLORE: "" };
   const positions: AnswerMode[] = ["EXACT", "BALANCED", "EXPLORE"];
   const selectMode = (value: AnswerMode) => { onAnswerModeChange(value); setModeOpen(false); };
-  return <div className={`zkd-composer zkd-composer--${variant}`}><textarea aria-label="Question" rows={variant === "hero" ? 3 : 2} value={query} placeholder="Type a command..." onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!disabled) onSubmit(); } }} /><div className="zkd-composer-footer"><div className="zkd-model"><span className="zkd-model-dot" /><span>{modelId}</span></div><div className="zkd-composer-actions"><div className="zkd-answer-mode"><button type="button" className="zkd-answer-mode-trigger" aria-label="Answer mode" aria-expanded={modeOpen} title={descriptions[answerMode]} onClick={() => setModeOpen((value) => !value)}>{modeLabels[answerMode]} <span aria-hidden="true">▾</span></button>{modeOpen ? <div className="zkd-answer-mode-popover" role="dialog" aria-label="Choose answer mode"><div className="zkd-answer-mode-labels"><span>Exact</span><span>Balanced</span><span>Explore</span></div><input aria-label="Answer mode slider" type="range" min="0" max="2" step="1" value={positions.indexOf(answerMode)} onChange={(event) => onAnswerModeChange(positions[Number(event.target.value)])} /><div className="zkd-answer-mode-stops">{positions.map((mode) => <button key={mode} type="button" className={mode === answerMode ? "selected" : ""} title={descriptions[mode]} onClick={() => selectMode(mode)}>{descriptions[mode]}</button>)}</div></div> : null}</div>{selectionRequired ? <span className="zkd-scope-warning">Select a source</span> : null}<button className="zkd-send" type="button" aria-label="Send message" disabled={disabled} onClick={onSubmit}><ArrowUp size={17} strokeWidth={2.1} /></button></div></div></div>;
+  return <div className={`zkd-composer zkd-composer--${variant}`}><textarea aria-label="Question" rows={variant === "hero" ? 3 : 2} value={query} placeholder="Type a command..." onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!disabled) onSubmit(); } }} /><div className="zkd-composer-footer"><div className="zkd-model"><span className="zkd-model-dot" /><span>{modelId}</span></div><div className="zkd-composer-actions"><div className="zkd-answer-mode"><button type="button" className="zkd-answer-mode-trigger" aria-label="Answer mode" aria-haspopup="menu" aria-expanded={modeOpen} onClick={() => setModeOpen((value) => !value)}>{modeLabels[answerMode]}</button>{modeOpen ? <div className="zkd-answer-mode-popover" role="menu" aria-label="Choose answer mode">{positions.map((mode) => <button key={mode} type="button" role="menuitemradio" aria-checked={mode === answerMode} className={`zkd-answer-mode-option ${mode === answerMode ? "selected" : ""}`} onClick={() => selectMode(mode)}>{modeLabels[mode]}</button>)}</div> : null}</div>{selectionRequired ? <span className="zkd-scope-warning">Select a source</span> : null}<button className="zkd-send" type="button" aria-label="Send message" disabled={disabled} onClick={onSubmit}><ArrowUp size={17} strokeWidth={2.1} /></button></div></div></div>;
 }
 
 function LocalAnswer({ message, onCitation, onRetry }: { message: LocalAssistantMessage; onCitation: (citation: Citation) => void; onRetry: () => void }) {
   const result = message.result;
-  return <article className="zkd-message zkd-message--assistant" aria-live={message.state === "PENDING" ? "polite" : undefined}><div className="zkd-assistant-heading"><ZkdWordmark /></div>{message.state === "PENDING" ? <div className="zkd-thinking">Thinking…</div> : null}{message.state === "FAILED" ? <div className="zkd-answer-failure"><ErrorNotice error={message.error} /><button type="button" onClick={onRetry}>Retry</button></div> : null}{result?.answer_text ? <div className="zkd-answer-content"><CitedAnswer text={result.answer_text} citations={message.citations} onCitation={onCitation} /></div> : null}{result?.status === "INSUFFICIENT_EVIDENCE" ? <div className="zkd-answer-note">The selected sources do not contain enough evidence for this answer.</div> : null}</article>;
+  return <article className="zkd-message zkd-message--assistant" aria-live={message.state === "PENDING" ? "polite" : undefined}><div className="zkd-assistant-heading"><ZkdWordmark /></div>{message.state === "PENDING" ? <div className="zkd-thinking">Thinking...</div> : null}{message.state === "FAILED" ? <div className="zkd-answer-failure"><ErrorNotice error={message.error} /><button type="button" onClick={onRetry}>Retry</button></div> : null}{result?.answer_text ? <div className="zkd-answer-content"><CitedAnswer text={result.answer_text} citations={message.citations} onCitation={onCitation} /></div> : null}{result?.status === "INSUFFICIENT_EVIDENCE" ? <div className="zkd-answer-note">The selected sources do not contain enough evidence for this answer.</div> : null}</article>;
 }
+
